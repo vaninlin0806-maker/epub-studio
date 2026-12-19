@@ -1,5 +1,5 @@
-EPUB Studio v0.3
-解壓後以 Chrome 開啟 index.html；需網路載入 Mammoth、JSZip、DOMPurify。
+EPUB Studio v0.6.7 Beta
+解壓後以 Chrome 開啟 index.html；vendor 資料夾請一併保留，函式庫已內建。
 保留 v0.2 專案格式。新增場景辨識、空白段落選項、手動段落樣式、視覺化 CSS、乾淨 XHTML 與圖片命名。
 視覺設定會覆蓋 CSS 對應屬性；既有場景符號保留。Word 樣式名稱須與原稿一致。
 輸出前執行結構檢查；仍須 Sigil 與 EPUBCheck 實測。
@@ -19,3 +19,20 @@ v0.4.4 beta：輸出按鈕旁即時顯示欄位缺漏、檢查／輸出進度、
 v0.5.1: 基本設定優先，進階出版資訊、Word 樣式、XHTML、段落樣式及 CSS 預設收合；匯入設定移至原稿匯入旁。轉換程式不變，沒有自動儲存。
 
  v0.5.2: Red required-field labels and asterisks; conditional chapter image marked when visible. Conversion logic unchanged.
+
+
+v0.6 Beta：獨立 H1／H2／# 分章、手動分割與復原、可編輯版權頁及警語、封底、正文插圖排版、離線函式庫、下載及回報入口。詳見 README.md。
+
+v0.6.1 Beta：先選分割條件再匯入，五步驟引導，重新分割（需確認），英文輸出檔名與所有 EPUB 內部資源檔名相容性檢查。
+
+v0.6.2 Beta：修正作者介紹頁無法直接編輯，新增專屬文字欄位、網址連結、即時預覽及舊專案相容。
+
+v0.6.3 Beta：附加頁面移至最後，版權頁及作者介紹預設附在章節末尾；清單直接刪除，最後一章也可刪除並復原，空專案不得輸出。
+
+v0.6.4 Beta：新增網頁頁尾建置者介紹；不影響 EPUB 內容。
+
+v0.6.5 Beta：建置者介紹更新及五個社群、作品連結。
+
+v0.6.6 Beta：依出版模式顯示章節欄位、選取正文段落套樣式、XHTML/內部檔名移至第 4 步進階排版、更新版權範本及新增獨立內容警告頁。
+
+v0.6.7 Beta：移除匯入頁重複按鈕，強化插圖操作提醒、輸出前檢查未插入圖片，簡化建置者頭銜。
