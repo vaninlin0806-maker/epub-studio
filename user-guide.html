@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPUB Studio v0.6.14 Beta 使用說明書</title>
+<style>
+:root{color-scheme:light;--green:#305b50;--muted:#586861;--border:#d5ded9;--soft:#f1f5f2}
+*{box-sizing:border-box}body{font:15px/1.75 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#26352f;margin:0;background:#f5f6f4}main{max-width:850px;margin:30px auto;padding:36px 52px;background:#fff;border:1px solid var(--border);border-radius:8px}h1{font-size:30px;line-height:1.3;margin:6px 0 14px;color:#26352f}h2{font-size:23px;line-height:1.4;margin:24px 0 10px;color:var(--green)}h3{font-size:17px;margin:20px 0 5px}p,ul,ol{margin:6px 0 10px}li{margin:4px 0}a{color:var(--green);text-decoration:underline;overflow-wrap:anywhere}.meta{font-size:13px;color:var(--green);letter-spacing:.05em;font-weight:700}.lead{color:var(--muted);font-size:16px}.callout{padding:12px 16px;background:var(--soft);border-left:3px solid var(--green);margin:14px 0}.warning{color:#80352d;background:#fff5ef;border-left-color:#b05d4e}.rule{padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);margin-top:20px}.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}a.button{padding:6px 14px;border:1px solid var(--green);border-radius:5px;text-decoration:none;font-weight:600}.print-only{display:none}table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}th,td{border-bottom:1px solid var(--border);padding:7px 8px;text-align:left;vertical-align:top}th{background:var(--soft)}.page{padding-bottom:16px}.num{font-size:12px;font-weight:700;color:var(--green);letter-spacing:.07em}
+@media(max-width:600px){main{margin:0;border:none;padding:22px}h1{font-size:25px}h2{font-size:21px}}
+@page{size:A4;margin:13mm 16mm}
+@media print{body{background:white;font-size:10pt;line-height:1.55}main{max-width:none;margin:0;padding:0;border:none}.page{break-after:page;padding:0}.page:last-child{break-after:auto}h1{font-size:24pt}h2{font-size:17pt;margin-top:16px}h3{font-size:12pt;margin-top:14px}p,ul,ol{margin:5px 0 7px}li{margin:3px 0}.lead{font-size:11pt}.callout{padding:10px 12px;margin:10px 0}.screen-only{display:none}.print-only{display:block}.rule{margin-top:10px}.links{display:none}table{font-size:10pt}th,td{padding:5px 6px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body><main>
+<section class="page">
+<div class="meta">EPUB STUDIO · v0.6.14 BETA</div>
+<h1>使用說明書</h1>
+<p class="lead">從完成的小說原稿出發，依五個步驟製作流式 EPUB 3 電子書。</p>
+<div class="links"><a class="button" href="index.html">開啟 EPUB Studio</a><a class="button" href="epub-studio-v0.6.14-user-guide.pdf">下載 PDF 說明書</a></div>
+<h2>開始之前</h2>
+<ul>
+<li>線上版：<a href="https://vaninlin0806-maker.github.io/epub-studio/">EPUB Studio 網站</a>。下載版本請解壓縮後，用 Chrome 開啟 <strong>index.html</strong>，保留所有檔案與 vendor 資料夾。</li>
+<li>準備 Pages、DOCX 或 TXT 原稿、書名、作者、封面（PNG／JPG）。</li>
+<li>原稿在自己的瀏覽器內處理，不需要帳號。若需留存目前工作，請手動按「儲存專案」下載 JSON。沒有自動儲存。</li>
+</ul>
+<h2>1. 匯入原稿</h2>
+<ol>
+<li>按「選擇原稿」，或拖入檔案。Word 原稿有主標題（H1）會自動分章；沒有則先保留完整原稿。</li>
+<li>確認「原稿管理」內的檔名與匯入狀態。分割結果統一在第 3 步查看。</li>
+<li>再次匯入時，先選「取代既有原稿」並指定原稿，或「新增原稿」。同檔名新增時會確認，避免重複。</li>
+</ol>
+<div class="callout">取代／移除／重新分割可能取代該原稿後加的樣式、插圖及章節修改；其他原稿、書籍資訊、獨立附加頁面保留。若要復原，請立即按「復原上次原稿操作」。重新整理或開啟 JSON 後，原稿快照不保留。</div>
+<h2>2. 書籍設定</h2>
+<ol>
+<li>輸入書名、作者（多位作者每行一位）。若上架讀墨，請填寫實際出版者（出版社或個人出版名稱）。</li>
+<li>設定閱讀方向；選擇拼音、自動編號或自訂英文輸出檔名。</li>
+<li>上傳封面、封底（PNG／JPG），檢視規格並編輯替代文字。封面協助區提供可複製的 AI 指令。封面及封底獨立成頁。</li>
+<li>若圖片不符合讀墨基本數值限制，按「一鍵調整圖片規格」；等比例縮小、重新編碼及檢查，可在目前工作階段按「復原原圖」。短邊不足或無法同時符合限制時更換原圖。</li>
+<li>書名與作者仍可使用中文；EPUB 檔名及內部資源會自動使用安全英文／數字。</li>
+</ol>
+<div class="rule">EPUB Studio · 悍兔製作　｜　1 / 3</div>
+</section>
+<section class="page">
+<div class="meta">EPUB STUDIO · 使用說明書</div>
+<h2>3. 章節編輯</h2>
+<ol>
+<li><strong>確認分割結果：</strong>有 H1 已自動分章，可直接檢視章數與標題。沒有或想重新分割時，展開「設定或變更分割方式」，選 H1／H2、#／＃、複選或不分割。可個別／全部分割及復原。標題前如有正文，保留為「前置內容」；相鄰 H1 依順序保留，無正文的具名標題獨立成頁。</li>
+<li><strong>作品與章節：</strong>拖曳或使用箭頭排序；刪除後提示與復原按鈕均在章節清單上方。選取章節，可分別修改目錄名稱與正文標題。若有階層式目錄需求，展開預設收合的「目錄分組」，相鄰章節填同名群組；附加頁不顯示此欄位。</li>
+<li><strong>標題圖片：</strong>選擇「圖片取代文字標題」或「圖片扉頁＋文字標題」，再上傳章節扉頁。隱藏標題不會刪除章節或目錄。</li>
+<li><strong>正文編輯：</strong>先搜尋或選擇一個正文區塊，再切換下列三個功能；共用選取區，預覽會定位到所選區塊。</li>
+<li><strong>章節與標題：</strong>直接建立新章節，或僅設定主標題／次標題／正文。分割錯誤可復原。</li>
+<li><strong>段落排版：</strong>選一般正文、粗體、LINE 對話或作者署名後，按「套用段落樣式」。</li>
+<li><strong>內文插圖：</strong>選插入位置、上傳圖片、設定寬度、對齊、圖片頁及替代文字，按「插入圖片」。可更新／移除既有插圖；選取原稿圖片也能補寫替代文字。扉頁與插圖同樣可一鍵調整 PNG／JPG 及復原。直排內文插圖會適應容器寬度，仍請於單頁、雙頁模式測讀。</li>
+<li><strong>附加頁面：</strong>可新增作者介紹、版權範本及內容警告頁，內容可編輯。前兩者預設放末尾，內容警告頁預設於正文前。</li>
+</ol>
+<div class="callout"><strong>段落分隔：</strong>在「段落排版」中選上一段，按「插入裝飾分隔」或「插入空白分隔」，會新增一行且不取代正文；選取分隔行可移除。裝飾符號於第 4 步設定。</div>
+<p>各項操作提示就近出現：綠色表示成功、橘色表示提醒、紅色表示錯誤。</p>
+<h2>4. 排版與預覽</h2>
+<ul>
+<li>在預覽區上方選章節，檢視實際閱讀效果。</li>
+<li>依需求調整首行縮排、行距、段距、明體／黑體／楷體／仿宋體。作者介紹及版權頁內文也依首行縮排設定排版。</li>
+<li>直排時單一數字與孤立英文字母轉正，兩位數採縱中橫；三位以上維持原排版。網址、Email、ISBN、小數與英數代碼保留。此規則也適用章節標題，不改原字元。可關閉自動處理。</li>
+<li>進階排版的 CSS 及 XHTML 可自行編輯，但一般轉換無須修改。若要回到預設，按「恢復 Editorial Edition 預設」。</li>
+</ul>
+<div class="rule">EPUB Studio · 悍兔製作　｜　2 / 3</div>
+</section>
+<section class="page">
+<div class="meta">EPUB STUDIO · 使用說明書</div>
+<h2>5. 檢查與輸出</h2>
+<ol>
+<li>先選擇「一般 EPUB 3」或「讀墨」相容性檢查模式。</li>
+<li>按「檢查專案」，閱讀各項結果，修正結構錯誤；讀墨規格不符合會提示，但可確認後仍輸出。</li>
+<li>按「輸出 EPUB 3」。若有讀墨規格提醒，請選擇繼續輸出或取消；結構錯誤須先修正。</li>
+<li>以 <a href="https://github.com/Sigil-Ebook/Sigil/releases">Sigil</a> 開啟檔案，檢查目錄、圖片、章節與文字排版。再到目標閱讀器測讀；上架前仍須依平台要求完成正式驗證。</li>
+</ol>
+<h3>讀墨模式主要檢查項目</h3>
+<table><thead><tr><th>項目</th><th>基本條件（依 2024.07 準則）</th></tr></thead><tbody>
+<tr><td>出版者、封面</td><td>均須設定；封面短邊至少 1400 px，低於 400 萬像素及 3 MB。</td></tr>
+<tr><td>內部檔名與連結</td><td>安全 ASCII；目錄、圖片、CSS、內部錨點和資源清單均有檢查。</td></tr>
+<tr><td>容量及內容</td><td>EPUB 少於 500 MB；總字數少於 175 萬；目錄及 XHTML 檔案各少於 1200。</td></tr>
+<tr><td>章節與圖片</td><td>檢查各章字數、圖片數量與容量；圖片尺寸及可辨識色彩模式。檢查結果提供問題資訊。</td></tr>
+</tbody></table>
+<p>字數及容量為保守估算；只有點擊調整才會重新編碼圖片，保留比例及透明背景。不放大低解析度原圖，不覆蓋電腦檔案。無法調整時，可複製封面協助區指令，請自己的 AI 協助製作。封面書名、色彩設定檔、實際字型及直排呈現仍須自行核對。</p>
+<div class="callout warning"><strong>上架前仍須自行檢查：</strong>本工具不是正式 EPUBCheck，也無法保證各平台均可上架。讀墨要求 EPUBCheck 無 WARNING／ERROR，並須符合平台其他規定。</div>
+<h3>常見問題</h3>
+<ul><li>沒有反應？先確認必填的作者、書名，以及是否有未插入的圖片。</li><li>分章失敗？第 3 步改選條件重新分割；帶有 # 的 H1／H2 同樣可被 # 模式辨識。</li><li>原稿重複？回到第 1 步，移除多餘原稿，或選「取代既有原稿」。</li><li>Pages 樣式不見？Pages 匯入主要擷取文字、段落；複雜版面建議先另存 DOCX。</li><li>需要回報？請前往 <a href="https://github.com/vaninlin0806-maker/epub-studio/issues">GitHub 問題回報</a>，提供版本、操作步驟、錯誤訊息，避免上傳未出版原稿。</li></ul>
+<div class="rule">EPUB Studio · 悍兔製作　｜　3 / 3</div>
+</section>
+</main></body></html>
