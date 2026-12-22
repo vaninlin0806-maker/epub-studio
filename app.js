@@ -857,7 +857,11 @@ p.underline_wavy {
 }
 `;
 const defaultCSS0612=defaultCSS.replace('p.copyright-line,\np.author-intro-line {\n    text-indent: 2em;\n    margin: 0 0 0.6em;\n    white-space: pre-wrap;\n}\n\np.warning-line {\n    text-indent: 0;\n    margin: 0 0 0.6em;\n    white-space: pre-wrap;\n}','p.copyright-line,\np.author-intro-line {\n    text-indent: 0;\n    margin: 0 0 0.6em;\n    white-space: pre-wrap;\n}');
-$('css').value=defaultCSS;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));const fileData=f=>new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});const safeName=s=>s.replace(/[^a-zA-Z0-9_-]/g,'-');
+$('css').value=defaultCSS;
+// 【匯出優化 1：隱藏字元】
+// 問題：從 Word 或其他軟體複製的文字，可能夾帶看不見的符號（例如「換頁」），EPUB 不允許，整本書會無法輸出。
+// 做法：文字寫進電子書之前，先自動刪掉這些看不見的符號；看得見的文字、標點及表情符號都不受影響。
+const esc=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff\ud800-\udfff]/gu,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));const fileData=f=>new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});const safeName=s=>s.replace(/[^a-zA-Z0-9_-]/g,'-');
 function clean(s){if(!window.DOMPurify)throw Error('清理函式庫未載入，請確認 vendor 資料夾完整');return DOMPurify.sanitize(s,{ALLOWED_TAGS:['p','h1','h2','h3','h4','strong','em','b','i','u','s','a','img','br','hr','blockquote','ul','ol','li','table','thead','tbody','tr','td','th','div','span','sup','sub','ruby','rt','rp'],ALLOWED_ATTR:['class','id','href','src','alt','title','colspan','rowspan','role','epub:type','aria-label'],ALLOW_DATA_ATTR:false});}
 function add(title,html='',group='',author=''){chapters.push({title,html,group,author,filename:'',heading:'',hide:false,titleMode:'text',front:''});}
 let deletedChapters=[];
@@ -950,6 +954,27 @@ function decodeImage(data){
  else if(bytes.startsWith('RIFF')&&bytes.slice(8,12)==='WEBP')type='image/webp';
  else throw Error('不支援或無效圖片格式：請使用 PNG/JPG/GIF/WebP');
  return {type,base64:b64,ext:type.split('/')[1].replace('jpeg','jpg')}
+}
+// 【匯出優化 2：固定書籍識別碼】
+// 識別碼就像書的身分證字號，閱讀器用它判斷「是不是同一本書」。有填 ISBN 就用 ISBN，沒填則由程式產生。
+// 問題：以前每次輸出都產生新的號碼，讀者更新檔案時，閱讀器可能當成另一本書。
+// 做法：書名沒改，就一直用同一個號碼，並跟著專案檔一起儲存；書名改了就換新號碼，避免拿舊專案做新書時兩本書同號。
+let bookId={id:'',title:''};
+function bookUUID(){
+ const title=$('title').value.trim();
+ if(!bookId.id||bookId.title!==title)bookId={id:crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),(v,i)=>(i===6?v&15|64:i===8?v&63|128:v).toString(16).padStart(2,'0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5'),title};
+ return bookId.id
+}
+// 開啟專案檔時取回之前的識別碼；舊版專案檔沒有這項資料也能開啟，下次輸出或儲存時會自動產生。
+function loadBookId(v){bookId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v?.id)&&typeof v.title==='string'?{id:v.id,title:v.title}:{id:'',title:''}}
+// 【匯出優化 6：ISBN 檢查】
+// ISBN 的最後一碼是由前面的數字算出來的，因此可以查出打錯或漏打。10 碼與 13 碼都支援，有沒有連字號都可以。
+// 這裡只判斷對或錯；發現錯誤時只提醒，不會阻止輸出。
+function validISBN(value){
+ const v=value.replace(/[\s-]/g,'').toUpperCase();
+ if(/^97[89]\d{10}$/.test(v))return [...v].reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10===0;
+ if(/^\d{9}[\dX]$/.test(v))return [...v].reduce((sum,d,i)=>sum+(d==='X'?10:Number(d))*(10-i),0)%11===0;
+ return false
 }
 function outputFilename(){const mode=$('outputMode').value;let stem=mode==='number'?'book-001':asciiStem(mode==='custom'?$('outputCustom').value:$('title').value);return stem+'.epub'}
 function chapterNames(){const used=new Set(['cover','back-cover']);return chapters.map((c,i)=>{const base='chapter-'+String(i+1).padStart(2,'0');let stem=c.contentWarningPage?'content-warning':c.copyrightPage?'copyright':c.filename?asciiStem(c.filename.replace(/\.xhtml$/i,''),base):base;let name=stem,n=2;while(used.has(name.toLowerCase()))name=stem+'-'+n++;used.add(name.toLowerCase());return name})}
@@ -1118,23 +1143,45 @@ async function importFiles(files){
 }
 $('import').onchange=e=>importFiles([...e.target.files]);
 
-function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}$('save').onclick=()=>{try{download(new Blob([JSON.stringify({version:1,metadata:Object.fromEntries(fields.map(k=>[k,$(k).value])),chapters,cover,backCover,coverDecorative,backDecorative,coverAltAuto,backAltAuto,splitOptions:Object.fromEntries(splitIds.map(id=>[id,$(id).checked]))},null,2)],{type:'application/json'}),'epub-project.json');projectOutcome('已啟動專案下載。','success')}catch(e){projectOutcome('無法儲存專案：'+e.message,'error')}};$('load').onchange=async()=>{if(!$('load').files.length)return;projectOutcome('正在讀取專案…');try{let p=JSON.parse(await $('load').files[0].text());if(p.version!==1||!Array.isArray(p.chapters))throw Error('不支援的專案格式');resetImageAdjustments();$('mode').value='single';for(let k of fields)if(typeof p.metadata?.[k]==='string')$(k).value=p.metadata[k];$('outputMode').value=p.metadata?.outputMode||'pinyin';$('outputCustom').value=p.metadata?.outputCustom||'';importSources=[];sourceSeq=0;sourceUndo=null;$('importAction').value='choose';$('tcyMode').value=p.metadata?.tcyMode==='preserve'?'preserve':'auto';$('platformMode').value=p.metadata?.platformMode||'general';$('coverAlt').value=p.metadata?.coverAlt||'';$('backAlt').value=p.metadata?.backAlt||'';coverDecorative=!!p.coverDecorative;backDecorative=!!p.backDecorative;coverAltAuto=p.coverAltAuto??!p.metadata?.coverAlt;backAltAuto=p.backAltAuto??!p.metadata?.backAlt;if($('css').value===legacyCSS||$('css').value===defaultCSS068||$('css').value===defaultCSS0612)$('css').value=defaultCSS;chapters=p.chapters.map(({sourceId,...c})=>{if(c.contentWarningPage)c.html=warningHTML(c);return c});deletedChapters=[];splitHistory=[];for(const id of splitIds)$(id).checked=p.splitOptions?.[id]??true;setSplitMode('custom',true);setOutcome('importOutcome','');setOutcome('sourceOutcome','');setOutcome('splitOutcome','');$('inlineImage').value='';imageStatus('');backToken++;backPending=false;backError='';backCover=p.backCover||'';showBack();++coverToken;coverPending=false;coverError='';cover=p.cover||'';showCover();setOutcome('coverStatus',cover?'已載入專案封面':'未設定封面',cover?'success':'info');choose(chapters.length?0:-1);showStep(2);projectOutcome('專案已載入。可繼續編輯已儲存的章節。','success')}catch(e){projectOutcome('無法開啟專案：'+e.message,'error')}finally{$('load').value=''}};
+// 【匯出優化 2】下一行的「儲存專案」會一併存入識別碼（bookId），「開啟專案」時再讀回來。
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}$('save').onclick=()=>{try{bookUUID();download(new Blob([JSON.stringify({version:1,metadata:Object.fromEntries(fields.map(k=>[k,$(k).value])),chapters,cover,backCover,coverDecorative,backDecorative,coverAltAuto,backAltAuto,bookId,splitOptions:Object.fromEntries(splitIds.map(id=>[id,$(id).checked]))},null,2)],{type:'application/json'}),'epub-project.json');projectOutcome('已啟動專案下載。','success')}catch(e){projectOutcome('無法儲存專案：'+e.message,'error')}};$('load').onchange=async()=>{if(!$('load').files.length)return;projectOutcome('正在讀取專案…');try{let p=JSON.parse(await $('load').files[0].text());if(p.version!==1||!Array.isArray(p.chapters))throw Error('不支援的專案格式');resetImageAdjustments();loadBookId(p.bookId);$('mode').value='single';for(let k of fields)if(typeof p.metadata?.[k]==='string')$(k).value=p.metadata[k];$('outputMode').value=p.metadata?.outputMode||'pinyin';$('outputCustom').value=p.metadata?.outputCustom||'';importSources=[];sourceSeq=0;sourceUndo=null;$('importAction').value='choose';$('tcyMode').value=p.metadata?.tcyMode==='preserve'?'preserve':'auto';$('platformMode').value=p.metadata?.platformMode||'general';$('coverAlt').value=p.metadata?.coverAlt||'';$('backAlt').value=p.metadata?.backAlt||'';coverDecorative=!!p.coverDecorative;backDecorative=!!p.backDecorative;coverAltAuto=p.coverAltAuto??!p.metadata?.coverAlt;backAltAuto=p.backAltAuto??!p.metadata?.backAlt;if($('css').value===legacyCSS||$('css').value===defaultCSS068||$('css').value===defaultCSS0612)$('css').value=defaultCSS;chapters=p.chapters.map(({sourceId,...c})=>{if(c.contentWarningPage)c.html=warningHTML(c);return c});deletedChapters=[];splitHistory=[];for(const id of splitIds)$(id).checked=p.splitOptions?.[id]??true;setSplitMode('custom',true);setOutcome('importOutcome','');setOutcome('sourceOutcome','');setOutcome('splitOutcome','');$('inlineImage').value='';imageStatus('');backToken++;backPending=false;backError='';backCover=p.backCover||'';showBack();++coverToken;coverPending=false;coverError='';cover=p.cover||'';showCover();setOutcome('coverStatus',cover?'已載入專案封面':'未設定封面',cover?'success':'info');choose(chapters.length?0:-1);showStep(2);projectOutcome('專案已載入。可繼續編輯已儲存的章節。','success')}catch(e){projectOutcome('無法開啟專案：'+e.message,'error')}finally{$('load').value=''}};
 function validate(){let errors=[];if(imageAdjustmentBusy)errors.push('圖片正在調整，請稍候');if(importBusy)errors.push('原稿仍在讀取，請稍候');if(backPending)errors.push('封底仍在讀取');if(backError)errors.push('封底讀取失敗：'+backError);if(inlinePending)errors.push('插圖仍在讀取');else if(hasUninsertedImage())errors.push('已選擇圖片但尚未插入，請回第 3 步點擊「插入圖片」，或取消選擇圖片。');if(coverPending)errors.push("封面仍在讀取，請稍候");if(coverError)errors.push("封面讀取失敗，請重新上傳或移除封面："+coverError);if(!$('title').value.trim())errors.push('缺少書名');if(!$('authors').value.trim())errors.push('缺少作者');if(!/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test($('lang').value.trim()))errors.push('書籍語言格式不正確，例：zh-TW');if(!chapters.length)errors.push('沒有章節');for(let [i,c] of chapters.entries()){if(['image','both'].includes(titleMode(c))&&!c.front)errors.push('第 '+(i+1)+' 章：圖片模式尚未上傳扉頁');if(!c.title.trim())errors.push('章節缺少名稱');if(c.contentWarningPage&&!hasContentWarnings(c))errors.push('第 '+(i+1)+' 章：請選擇或填寫內容警告，或刪除該頁');if(isAuthorPage(c)&&!authorPlain(c).trim()&&!fragment(c).querySelector('img'))errors.push('第 '+(i+1)+' 章：作者介紹尚未填寫，請編輯或刪除該章節');}return errors}
 const xml='<?xml version="1.0" encoding="utf-8"?>\n';const doctype='<!DOCTYPE html>\n';function page(title,content,isCover=false,imageOnly=false){const style=isCover||imageOnly?'image-page.css':'book.css';return xml+doctype+`<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${esc($('lang').value.trim())}" xml:lang="${esc($('lang').value.trim())}">\n<head>\n    <title>${esc(title)}</title>\n    <link rel="stylesheet" type="text/css" href="../Styles/${style}"/>\n</head>\n<body${isCover?' epub:type="cover"':''}>\n${content}\n</body>\n</html>`}
 let buildBusy=false;
+// 【匯出優化 3：先轉檔，再詢問下載】
+// 流程：按「輸出 EPUB 3」→ 轉檔並顯示進度 → 檢查 → 跳出「EPUB 轉檔完成」視窗 → 使用者按「下載 EPUB」才下載。
+// 視窗會列出檔名、檔案大小和所有提醒；按「返回修改」或 Esc 鍵則不下載，回到原本畫面。
+// 視窗的文字在 index.html（搜尋 downloadDialog），外觀在 style.css（搜尋 download-dialog）。
+function askDownload(blob,name,report){
+ const dialog=$('downloadDialog'),list=$('downloadWarnings'),platform=report.platformWarnings.length;
+ $('downloadInfo').textContent=name+'（'+(blob.size<1e6?Math.max(1,Math.round(blob.size/1e3))+' KB':(blob.size/1e6).toFixed(1)+' MB')+'）';
+ $('downloadNote').textContent=report.warnings.length?'結構檢查通過，有 '+report.warnings.length+' 項提醒'+(platform?'，其中 '+platform+' 項讀墨規格提醒可能影響上架審查':'')+'：':'結構檢查通過。建議下載後以 Sigil 及目標閱讀器檢查。';
+ list.replaceChildren(...report.warnings.map(w=>{const li=document.createElement('li');li.textContent=w.text;return li}));list.hidden=!report.warnings.length;
+ return new Promise(resolve=>{
+  let accepted=false;
+  $('downloadConfirm').onclick=()=>{accepted=true;download(blob,name);dialog.close()};
+  $('downloadCancel').onclick=()=>dialog.close();
+  dialog.onclose=()=>resolve(accepted);
+  dialog.showModal();
+ })
+}
 function exportStatus(text,state='info',reveal=false){setOutcome('exportStatus',text,state,reveal)}
 function refreshExportStatus(){if(buildBusy)return;const errors=validate();exportStatus(errors.length?'無法輸出：'+errors.join('；'):'基本欄位齊全，可輸出 EPUB',errors.length?'error':'ready');}
 async function build(checkOnly=false){
     if(buildBusy)return;
     buildBusy=true;$('export').disabled=true;$('check').disabled=true;
     const report=newCheckReport();$('checkReport').replaceChildren();
-    setOutcome('checkFeedback','');if(checkOnly)setOutcome('checkFeedback','正在檢查並試封裝 EPUB…');else exportStatus('正在準備 EPUB…');
+    setOutcome('checkFeedback','');if(checkOnly)setOutcome('checkFeedback','正在檢查並試封裝 EPUB…');else exportStatus('正在轉檔…');
     try{
         const errors=validate();if(errors.length)throw Error(errors.join('\n'));
         if(!window.JSZip)throw Error('JSZip 未載入');
         const zip=new JSZip(), manifest=[], spine=[], nav=[], assets=new Map(), rows=[], names=chapterNames(), assetPaths=new Set();
         const cssText=css(), warnings=[];
         let imageCounter=0,illustrationCounter=0;
+        // 【匯出優化 4：重複圖片只存一份】
+        // 問題：同一張圖（例如章節裝飾）用在 10 章，以前會在電子書裡存 10 份，檔案變得很大。
+        // 做法：用 imagePaths 記住放過的圖片；再遇到一模一樣的圖，就共用第一份。畫面效果不變，也不會降低畫質。
+        const imagePaths=new Map();
         zip.file('mimetype','application/epub+zip',{compression:'STORE',createFolders:false});
         zip.file('META-INF/container.xml',xml+'<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
         function put(path,data,id,type,props=''){
@@ -1143,13 +1190,16 @@ async function build(checkOnly=false){
             manifest.push({path,id,type,props});
         }
         async function image(data,isCover=false,stem=''){
-            const encoded=decodeImage(data),details=await imageDetails(data);
+            const encoded=decodeImage(data);
+            // 【匯出優化 4】這張圖已經放過了，直接使用先前那一份。
+            if(imagePaths.has(encoded.base64))return imagePaths.get(encoded.base64);
+            const details=await imageDetails(data);
             let base=isCover?'cover':stem||'illustration-'+String(++illustrationCounter).padStart(3,'0'),path='Images/'+base+'.'+encoded.ext,n=2;
             while(assetPaths.has(path.toLowerCase()))path='Images/'+base+'-'+n+++'.'+encoded.ext;
             assetPaths.add(path.toLowerCase());
             zip.file('EPUB/'+path,encoded.base64,{base64:true});
             manifest.push({path,id:'img'+(++imageCounter),type:encoded.type,props:isCover?'cover-image':''});
-            assets.set(path,{...details,cover:isCover});
+            assets.set(path,{...details,cover:isCover});imagePaths.set(encoded.base64,path);
             return path;
         }
         put('Styles/book.css',cssText,'css','text/css');if(cover||backCover||chapters.some(c=>c.front&&['image','both'].includes(titleMode(c))))put('Styles/image-page.css',imagePageCSS,'image-page-css','text/css');
@@ -1217,9 +1267,15 @@ async function build(checkOnly=false){
         const link=n=>`<li><a href="${esc(n.path)}">${esc(n.title)}</a></li>`;
         const toc=groups.map(g=>g.group?`<li><span>${esc(g.group)}</span><ol>${g.items.map(link).join('')}</ol></li>`:g.items.map(link).join('')).join('');
         put('nav.xhtml',xml+doctype+`<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${esc($('lang').value.trim())}" xml:lang="${esc($('lang').value.trim())}">\n<head><title>目錄</title></head>\n<body>\n<nav epub:type="toc" id="toc"><h1>目錄</h1><ol>${toc}</ol></nav>\n</body>\n</html>`,'nav','application/xhtml+xml','nav');
-        const uid=$('isbn').value.trim()?'urn:isbn:'+$('isbn').value.trim():'urn:uuid:'+(crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''));
-        const ncx=nav.map((n,i)=>`<navPoint id="n${i}" playOrder="${i+1}"><navLabel><text>${esc(n.title)}</text></navLabel><content src="${esc(n.path)}"/></navPoint>`).join('');
-        put('toc.ncx',xml+`<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${esc(uid)}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>${esc($('title').value)}</text></docTitle><navMap>${ncx}</navMap></ncx>`,'ncx','application/x-dtbncx+xml');
+        const uid=$('isbn').value.trim()?'urn:isbn:'+$('isbn').value.trim():'urn:uuid:'+bookUUID();
+        // 【匯出優化 5：舊式目錄補上分卷】
+        // 電子書裡有兩份目錄：nav.xhtml 給新閱讀器，toc.ncx 給舊閱讀器。以前只有新的那份看得到「第一卷、第二卷」這類分組。
+        // 做法：讓舊的那份也有相同分組。舊格式規定分組名稱要能點，所以點卷名會跳到該卷第一章。
+        let navIndex=0;
+        const navPoint=(id,order,title,path,children='')=>`<navPoint id="${id}" playOrder="${order}"><navLabel><text>${esc(title)}</text></navLabel><content src="${esc(path)}"/>${children}</navPoint>`;
+        const ncxItem=n=>{const i=navIndex++;return navPoint('n'+i,i+1,n.title,n.path)};
+        const ncx=groups.map((g,gi)=>{if(!g.group)return g.items.map(ncxItem).join('');const order=navIndex+1;return navPoint('g'+gi,order,g.group,g.items[0].path,g.items.map(ncxItem).join(''))}).join('');
+        put('toc.ncx',xml+`<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${esc(uid)}"/><meta name="dtb:depth" content="${groups.some(g=>g.group)?2:1}"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>${esc($('title').value)}</text></docTitle><navMap>${ncx}</navMap></ncx>`,'ncx','application/x-dtbncx+xml');
         const meta=[`<dc:identifier id="bookid">${esc(uid)}</dc:identifier>`,`<dc:title>${esc($('title').value.trim())}</dc:title>`,`<dc:language>${esc($('lang').value.trim())}</dc:language>`,...$('authors').value.split('\n').filter(x=>x.trim()).map(x=>`<dc:creator>${esc(x.trim())}</dc:creator>`)];
         if($('publisher').value.trim())meta.push(`<dc:publisher>${esc($('publisher').value.trim())}</dc:publisher>`);
         if($('date').value)meta.push(`<dc:date>${esc($('date').value)}</dc:date>`);
@@ -1228,6 +1284,8 @@ async function build(checkOnly=false){
         const direction=$('direction').value;
         zip.file('EPUB/content.opf',xml+`<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${esc($('lang').value.trim())}">\n    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n        ${meta.join('\n        ')}\n    </metadata>\n    <manifest>\n        ${manifestXML.join('\n        ')}\n    </manifest>\n    <spine toc="ncx"${direction==='vertical'?' page-progression-direction="rtl"':direction==='horizontal'?' page-progression-direction="ltr"':''}>\n        ${spine.map(id=>'<itemref idref="'+id+'"/>').join('\n        ')}\n    </spine>\n</package>`);
         report.add('基本結構','ok','書名、作者、語系及必要章節資料完整。');
+        // 【匯出優化 6】有填 ISBN 但看起來不正確時，加入一項提醒。
+        if($('isbn').value.trim()&&!validISBN($('isbn').value.trim()))report.add('書籍資訊','warning','ISBN「'+$('isbn').value.trim()+'」的格式或檢查碼不正確，請核對（第 2 步）。');
         const allPaths=Object.keys(zip.files),keys=new Set();
         for(const path of allPaths){
             const canonical=path.replace(/\/$/,'');
@@ -1258,7 +1316,8 @@ async function build(checkOnly=false){
         }
         const order=[...opf.getElementsByTagNameNS('*','itemref')].map(n=>items.get(n.getAttribute('idref')));
         if(order.some(x=>!x)||order.join('|')!==[...(cover?['Text/cover.xhtml']:[]),...nav.flatMap(n=>n.frontPath?[n.frontPath,n.bodyPath]:[n.bodyPath]),...(backCover?['Text/back-cover.xhtml']:[])].join('|'))throw Error('閱讀順序錯誤');
-        const nd=parsedFiles.get('EPUB/nav.xhtml'),links=[...nd.getElementsByTagNameNS('*','a')].map(n=>n.getAttribute('href')),nl=[...parsedFiles.get('EPUB/toc.ncx').getElementsByTagNameNS('*','content')].map(n=>n.getAttribute('src'));
+        const nd=parsedFiles.get('EPUB/nav.xhtml'),links=[...nd.getElementsByTagNameNS('*','a')].map(n=>n.getAttribute('href')),nl=[...parsedFiles.get('EPUB/toc.ncx').getElementsByTagNameNS('*','content')].filter(n=>![...n.parentNode.children].some(x=>x.localName==='navPoint')).map(n=>n.getAttribute('src'));
+        // 【匯出優化 5】上一行核對舊式目錄時略過卷名，只比對章節，因為卷名和該卷第一章連到同一個地方。
         if([links,nl].some(a=>a.join('|')!==nav.map(n=>n.path).join('|')||a.some(x=>!zip.file('EPUB/'+x))))throw Error('目錄連結或順序錯誤');
         for(const [path,d] of parsedFiles){
             if(!path.endsWith('.xhtml'))continue;
@@ -1271,7 +1330,8 @@ async function build(checkOnly=false){
         checkReferences(parsedFiles,zip,report);
         for(const w of warnings)report.add(w.group,'warning',w.text);
         if(!warnings.some(w=>w.group==='無障礙閱讀'))report.add('無障礙閱讀','ok','圖片皆有替代文字或標記為裝飾；自動帶入的封面／扉頁描述及文字描述品質仍須自行確認。');
-        const blob=await zip.generateAsync({type:'blob',mimeType:'application/epub+zip',compression:'DEFLATE'});
+        // 【匯出優化 3】轉檔時，把目前進度（百分比）顯示在輸出按鈕旁邊。
+        const blob=await zip.generateAsync({type:'blob',mimeType:'application/epub+zip',compression:'DEFLATE'},m=>{if(!checkOnly)exportStatus('正在轉檔… '+Math.floor(m.percent)+'%')});
         const header=await blob.slice(0,60).arrayBuffer(),dv=new DataView(header);
         if(dv.getUint32(0,true)!==0x04034b50||dv.getUint16(8,true)!==0||dv.getUint16(26,true)!==8||dv.getUint16(28,true)!==0||new TextDecoder().decode(header.slice(30,38))!=='mimetype'||new TextDecoder().decode(header.slice(38,58))!=='application/epub+zip')throw Error('ZIP 首位 mimetype 檢查不符規範');
         const reopened=await JSZip.loadAsync(await blob.arrayBuffer());
@@ -1284,8 +1344,10 @@ async function build(checkOnly=false){
         const summary='結構檢查通過'+(report.warnings.length?'（有 '+report.warnings.length+' 項提醒）':'')+'。建議以 Sigil 及目標閱讀器檢查。';
         setOutcome('checkFeedback',summary,report.warnings.length?'warning':'success');
         if(checkOnly){exportStatus(report.platformWarnings.length?'結構通過；有 '+report.platformWarnings.length+' 項讀墨規格提醒，仍可確認後輸出。':'結構檢查通過，可輸出 EPUB',report.warnings.length?'warning':'success');return}
-        if(!confirm(summary+(report.platformWarnings.length?'\n\n讀墨規格有 '+report.platformWarnings.length+' 項提醒：\n'+report.platformWarnings.map(w=>'• '+w.text).join('\n')+'\n可能影響上架審查。仍然輸出 EPUB 或取消返回修改？':'\n是否輸出 EPUB？'))){exportStatus('已取消輸出。','info',true);return}
-        download(blob,outputFilename());exportStatus('EPUB 已產生，已啟動下載','success',true);
+        // 【匯出優化 3】走到這裡代表檔案已經做好，才跳出視窗詢問；選擇不下載就停在這裡。
+        exportStatus('轉檔完成，請選擇是否下載。','success');
+        if(!await askDownload(blob,outputFilename(),report)){exportStatus('轉檔已完成，尚未下載。可返回修改後重新輸出。','info',true);return}
+        exportStatus('EPUB 已產生，已啟動下載','success',true);
     }catch(e){
         report.add('檢查錯誤','error',e.message);report.render();setOutcome('checkFeedback','檢查未通過：'+e.message,'error');exportStatus('無法'+(checkOnly?'完成檢查':'輸出')+'：'+e.message.replace(/\n/g,'；'),'error',!checkOnly);
     }finally{buildBusy=false;$('export').disabled=false;$('check').disabled=false}
